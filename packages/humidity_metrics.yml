@@ -1,0 +1,78 @@
+sensor:
+  - platform: template
+    id: extract_ah
+    name: "Extract absolute humidity"
+    unit_of_measurement: "g/m³"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float t=id(extract_air_temp).state, h=id(extract_air_humidity).state;
+      if (!(h>0 && h<=100 && t>-80 && t<80)) return NAN;
+      const float a=logf(h/100)+17.62f*t/(243.12f+t);
+      return 216.7f*6.112f*expf(a)/(273.15f+t);
+  - platform: template
+    name: "Extract dew point"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float t=id(extract_air_temp).state, h=id(extract_air_humidity).state;
+      if (!(h>0 && h<=100 && t>-80 && t<80)) return NAN;
+      const float a=logf(h/100)+17.62f*t/(243.12f+t);
+      return 243.12f*a/(17.62f-a);
+  - platform: template
+    id: supply_ah
+    name: "Supply absolute humidity"
+    unit_of_measurement: "g/m³"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float t=id(supply_air_temp).state, h=id(supply_air_humidity).state;
+      if (!(h>0 && h<=100 && t>-80 && t<80)) return NAN;
+      const float a=logf(h/100)+17.62f*t/(243.12f+t);
+      return 216.7f*6.112f*expf(a)/(273.15f+t);
+  - platform: template
+    name: "Supply dew point"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float t=id(supply_air_temp).state, h=id(supply_air_humidity).state;
+      if (!(h>0 && h<=100 && t>-80 && t<80)) return NAN;
+      const float a=logf(h/100)+17.62f*t/(243.12f+t);
+      return 243.12f*a/(17.62f-a);
+  - platform: template
+    id: outdoor_ah
+    name: "Outdoor absolute humidity"
+    unit_of_measurement: "g/m³"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float t=id(outdoor_air_temp).state, h=id(outdoor_air_humidity).state;
+      if (!(h>0 && h<=100 && t>-80 && t<80)) return NAN;
+      const float a=logf(h/100)+17.62f*t/(243.12f+t);
+      return 216.7f*6.112f*expf(a)/(273.15f+t);
+  - platform: template
+    name: "Outdoor dew point"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float t=id(outdoor_air_temp).state, h=id(outdoor_air_humidity).state;
+      if (!(h>0 && h<=100 && t>-80 && t<80)) return NAN;
+      const float a=logf(h/100)+17.62f*t/(243.12f+t);
+      return 243.12f*a/(17.62f-a);
+  - platform: template
+    name: "Estimated moisture removal"
+    unit_of_measurement: "g/h"
+    accuracy_decimals: 0
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      return id(extract_ah).state*id(exhaust_fan_flow).state-id(supply_ah).state*id(supply_fan_flow).state;
