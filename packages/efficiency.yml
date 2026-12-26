@@ -1,0 +1,30 @@
+sensor:
+  - platform: template
+    name: "Temperature recovery estimate"
+    unit_of_measurement: "%"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float a=id(extract_air_temp).state, b=id(pre_heater_temp_after).state, s=id(supply_air_temp).state;
+      const float eta=100*(s-b)/(a-b);
+      if (id(bypass_state).state != 0 || fabsf(a-b)<3 || !std::isfinite(eta) || eta<0 || eta>100) return NAN;
+      return eta;
+  - platform: template
+    name: "Specific ventilation power"
+    unit_of_measurement: "W/(m³/h)"
+    accuracy_decimals: 3
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      const float flow=(id(supply_fan_flow).state+id(exhaust_fan_flow).state)/2;
+      if (!(flow>0)) return NAN;
+      return id(power).state/flow;
+  - platform: template
+    name: "Supply minus exhaust"
+    unit_of_measurement: "m³/h"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      return id(supply_fan_flow).state-id(exhaust_fan_flow).state;
