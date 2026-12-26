@@ -1,0 +1,139 @@
+zehnder_comfoair_q:
+  request_interval: 60s
+  request_ids: [33, 34, 35, 321, 322, 323]
+sensor:
+  - platform: template
+    name: "Preset Schedule Entry"
+    id: preset_schedule_entry
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: template
+    name: "Bypass Schedule Entry"
+    id: bypass_schedule_entry
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: template
+    name: "Profile Schedule Entry"
+    id: profile_schedule_entry
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: template
+    name: "Enabled Preset Entries"
+    id: enabled_preset_entries
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: template
+    name: "Enabled Bypass Entries"
+    id: enabled_bypass_entries
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 0
+    entity_category: diagnostic
+  - platform: template
+    name: "Enabled Profile Entries"
+    id: enabled_profile_entries
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 0
+    entity_category: diagnostic
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      - can_id: 0x84040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if ((can_id&63)!=id(comfoair)->unit_node()) return;
+              if (x.size()==1) id(preset_schedule_entry).publish_state(x[0]);
+      - can_id: 0x88040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if ((can_id&63)!=id(comfoair)->unit_node()) return;
+              if (x.size()==1) id(bypass_schedule_entry).publish_state(x[0]);
+      - can_id: 0x8c040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if ((can_id&63)!=id(comfoair)->unit_node()) return;
+              if (x.size()==1) id(profile_schedule_entry).publish_state(x[0]);
+      - can_id: 0x504040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if ((can_id&63)!=id(comfoair)->unit_node()) return;
+              if (x.size()==2) id(enabled_preset_entries).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x508040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if ((can_id&63)!=id(comfoair)->unit_node()) return;
+              if (x.size()==2) id(enabled_bypass_entries).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x50c040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if ((can_id&63)!=id(comfoair)->unit_node()) return;
+              if (x.size()==2) id(enabled_profile_entries).publish_state((x[0]|(uint16_t(x[1])<<8)));
+text_sensor:
+  - platform: template
+    name: Preset schedule summary
+    update_interval: 30s
+    lambda: |-
+      const auto entry=id(preset_schedule_entry).state, mask=id(enabled_preset_entries).state;
+      if (!std::isfinite(entry) || !std::isfinite(mask)) return std::string("Unknown");
+      std::string result="Entry "+std::to_string(int(entry))+" / enabled bits";
+      for(int i=0;i<16;++i) if(int(mask)&(1<<i)) result+=" "+std::to_string(i);
+      if (!mask) result+=" none";
+      return result;
+  - platform: template
+    name: Bypass schedule summary
+    update_interval: 30s
+    lambda: |-
+      const auto entry=id(bypass_schedule_entry).state, mask=id(enabled_bypass_entries).state;
+      if (!std::isfinite(entry) || !std::isfinite(mask)) return std::string("Unknown");
+      std::string result="Entry "+std::to_string(int(entry))+" / enabled bits";
+      for(int i=0;i<16;++i) if(int(mask)&(1<<i)) result+=" "+std::to_string(i);
+      if (!mask) result+=" none";
+      return result;
+  - platform: template
+    name: Profile schedule summary
+    update_interval: 30s
+    lambda: |-
+      const auto entry=id(profile_schedule_entry).state, mask=id(enabled_profile_entries).state;
+      if (!std::isfinite(entry) || !std::isfinite(mask)) return std::string("Unknown");
+      std::string result="Entry "+std::to_string(int(entry))+" / enabled bits";
+      for(int i=0;i<16;++i) if(int(mask)&(1<<i)) result+=" "+std::to_string(i);
+      if (!mask) result+=" none";
+      return result;
+esphome:
+  on_boot:
+    priority: 600
+    then:
+      - lambda: id(comfoair)->require_unit_source=true;
