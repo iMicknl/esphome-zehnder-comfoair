@@ -1,0 +1,10 @@
+packages:
+  ext_efficiency: !include efficiency.yml
+  ext_humidity_metrics: !include humidity_metrics.yml
+  ext_timers: !include timers.yml
+  ext_timestamps: !include timestamps.yml
+  ext_rmi_device_info: !include rmi_device_info.yml
+  ext_active_errors: !include active_errors.yml
+  ext_property_readback: !include property_readback.yml
+  ext_energy_monitoring: !include energy_monitoring.yml
+  ext_schedule: !include schedule.yml

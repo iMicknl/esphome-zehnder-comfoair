@@ -1,0 +1,18 @@
+text_sensor:
+  - platform: template
+    name: "Zehnder Serial"
+    id: zehnder_serial
+    entity_category: diagnostic
+    update_interval: never
+    disabled_by_default: true
+interval:
+  - interval: 24h
+    startup_delay: 29s
+    then:
+      - lambda: |-
+          id(comfoair)->rmi.queue({1,1,1,16,4}, [](const std::vector<uint8_t>& d) {
+            std::string value(d.begin(),std::find(d.begin(),d.end(),0));
+            if (value.empty() || !std::all_of(value.begin(),value.end(),[](unsigned char ch){return ch>=32 && ch<127;})) return false;
+            if (id(zehnder_serial).state!=value) id(zehnder_serial).publish_state(value);
+            return true;
+          });

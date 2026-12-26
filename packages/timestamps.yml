@@ -1,0 +1,31 @@
+text_sensor:
+  - platform: template
+    id: fan_at
+    name: Next fan change at
+    device_class: timestamp
+    update_interval: never
+  - id: !extend next_fan_change_in
+    internal: true
+  - platform: template
+    id: bypass_at
+    name: Next bypass change at
+    device_class: timestamp
+    update_interval: never
+  - id: !extend next_bypass_change_in
+    internal: true
+esphome:
+  on_boot:
+    priority: 600
+    then:
+      - lambda: id(comfoair)->require_unit_source=true;
+      - lambda: |-
+          id(comfoair)->fan_countdown=id(next_fan_change_in);
+          id(comfoair)->use_deadlines=true;
+interval:
+  - interval: 2s
+    then:
+      - lambda: |-
+          const auto now=id(homeassistant_time).now();
+          const int64_t epoch=now.is_valid()?now.timestamp:0;
+          id(comfoair)->deadlines[0].refresh(id(fan_at),epoch);
+          id(comfoair)->deadlines[1].refresh(id(bypass_at),epoch);

@@ -1,0 +1,76 @@
+select:
+  - id: !extend temperature_passive_select
+    optimistic: false
+    restore_value: !remove
+    lambda: return {};
+    update_interval: never
+  - id: !extend humidity_comfort_select
+    optimistic: false
+    restore_value: !remove
+    lambda: return {};
+    update_interval: never
+  - id: !extend humidity_protection_select
+    optimistic: false
+    restore_value: !remove
+    lambda: return {};
+    update_interval: never
+globals:
+  - id: last_check
+    type: uint32_t
+    initial_value: '0'
+  - id: last_prop
+    type: int
+    initial_value: '-1'
+text_sensor:
+  - platform: template
+    name: Last setting verification
+    id: setting_result
+    entity_category: diagnostic
+    update_interval: never
+script:
+  - id: read_setting
+    mode: parallel
+    parameters:
+      prop: int
+      desired: int
+    then:
+      - lambda: |-
+          bool queued=id(comfoair)->rmi.queue({1,29,1,16,uint8_t(prop)}, [prop,desired](const auto &d){
+            if (d[0]>2) return false;
+            const char *options[]={"Off","Auto only","On"};
+            auto value=options[d[0]];
+            if (prop==4) id(temperature_passive_select).publish_state(value);
+            if (prop==6) id(humidity_comfort_select).publish_state(value);
+            if (prop==7) id(humidity_protection_select).publish_state(value);
+            if (desired>=0 && id(last_prop)==prop) {
+              id(last_prop)=-1;
+              id(setting_result).publish_state(desired==d[0]?"Confirmed":"Mismatch");
+            }
+            return true;
+          },desired>=0);
+          if (desired>=0) {
+            id(last_check)=millis();
+            id(last_prop)=queued?prop:-1;
+            id(setting_result).publish_state(queued?"Pending":"Queue rejected");
+          }
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          id(comfoair)->verify_property=[](uint8_t p,uint8_t v){
+            if (p==4 || p==6 || p==7) id(read_setting).execute(p,v);
+          };
+interval:
+  - interval: 60s
+    startup_delay: 38s
+    then:
+      - lambda: |-
+          for (int p : {4,6,7}) id(read_setting).execute(p,-1);
+  - interval: 2s
+    then:
+      - lambda: |-
+          if (id(last_prop)>=0 && millis()-id(last_check)>30000) {
+            id(last_prop)=-1;
+            id(setting_result).publish_state("No confirmation");
+          }

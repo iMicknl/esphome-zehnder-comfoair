@@ -3,6 +3,7 @@
 #include <esphome.h>
 #include "airflow_constraints.h"
 #include <cmath>
+#include "rmi_client.h"
 
 using namespace esphome; // needed for ESP_LOGx to work
 using namespace esphome::canbus;
@@ -49,6 +50,13 @@ namespace zehnder_comfoair_q
     class ZehnderComfoAirQ : public PollingComponent
     {
     public:
+        RmiClient rmi;
+        std::function<void(uint8_t,uint8_t)> verify_property;
+        void poll_rmi() {
+            rmi.tick(millis(),local_node_id_,unit_node_id_,[this](uint32_t frame,const auto &bytes){
+                send_can_message_(frame,false,bytes);
+            });
+        }
         void setup() override;
         void update() override;
 
@@ -59,6 +67,8 @@ namespace zehnder_comfoair_q
 
         void set_unit_node_id(uint8_t unit_node_id) { unit_node_id_ = unit_node_id; }
 
+        bool require_unit_source=false;
+        uint8_t unit_node() const { return unit_node_id_; }
         void request_all_pdos();
         void request_pdo(uint16_t pdo_id);
 
@@ -158,7 +168,33 @@ namespace zehnder_comfoair_q
             return can_id >> 14;
         }
 
-        static void publish_duration_state(sensor::Sensor *raw, text_sensor::TextSensor *formatted,
+        struct Deadline {
+            uint32_t received=0, remaining=UINT32_MAX;
+            int64_t published=0;
+            void refresh(text_sensor::TextSensor *out, int64_t now) {
+                const uint32_t elapsed=(millis()-received)/1000;
+                if (remaining==UINT32_MAX || elapsed>=remaining) {
+                    if (published) out->publish_state("");
+                    remaining=UINT32_MAX;
+                    published=0;
+                    return;
+                }
+                if (now<1577836800) return;
+                const auto end=now+(remaining-elapsed);
+                if (llabs(end-published)<=10) return;
+                time_t target=end;
+                struct tm utc;
+                char buf[32];
+                if (gmtime_r(&target,&utc) && strftime(buf,sizeof(buf),"%Y-%m-%dT%H:%M:%SZ",&utc)) {
+                    out->publish_state(buf);
+                    published=end;
+                }
+            }
+        };
+        text_sensor::TextSensor *fan_countdown=nullptr;
+        Deadline deadlines[2];
+        bool use_deadlines=false;
+        void publish_duration_state(sensor::Sensor *raw, text_sensor::TextSensor *formatted,
                                            const std::vector<uint8_t> &message)
         {
             if (message.size() != 4)
@@ -167,6 +203,12 @@ namespace zehnder_comfoair_q
             for (size_t i = 0; i < 4; i++)
                 seconds |= uint32_t(message[i]) << (8 * i);
             raw->publish_state(seconds);
+            if (use_deadlines) {
+                auto &timer=deadlines[formatted==fan_countdown ? 0 : 1];
+                timer.remaining=seconds;
+                timer.received=millis();
+                return;
+            }
             formatted->publish_state(seconds_to_human_readable(seconds));
         }
 
@@ -223,3 +265,4 @@ namespace zehnder_comfoair_q
     case pdo_id:                                                                \
         comfoair_component->publish_state(sensor_id, x, unsigned);              \
         break;
+
