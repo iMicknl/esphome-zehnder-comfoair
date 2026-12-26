@@ -1,7 +1,7 @@
 # Estimate sensible heat recovery and ventilation efficiency
 
-Add `efficiency: !include packages/efficiency.yml` under packages in a local board configuration, or append `packages/efficiency.yml` to the remote package files list. Select the same fork branch for the package and external component. Use the full base configuration. Remove the include to disable.
+In a local board YAML add `efficiency: !include packages/efficiency.yml` after the base package. In Device Builder select this fork and set zehnder_comfoair_ref and the package ref to the same branch. Append `packages/efficiency.yml` to the files list.
 
-Uses PDO 277 and 278 around the exchanger. Verify sensor placement. Recovery is unknown with open bypass or less than 3 °C difference. Specific power uses mean flow.
+Checks fan flow, temperature difference, bypass and PDO 230 frost/bypass flags. Missing or older than 150 s inputs suppress affected estimates. Confirm PDO 277 and 278 placement. An unsupported constraint or temperature sensor may leave efficiency unknown.
 
-Validate with `esphome config` and compile before installation. Check startup without the unit, reconnect, then compare readings to the unit display. Preserve existing controls and automations.
+Hardware verification pending. Telemetry extensions use the configured unit node. Packages with freshness checks share a paced 60 s PDO cycle.
