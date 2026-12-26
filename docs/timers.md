@@ -1,7 +1,7 @@
 # Add adjustable boost, bypass and preset timers
 
-Add `timers: !include packages/timers.yml` under packages in a local board configuration, or append `packages/timers.yml` to the remote package files list. Select the same fork branch for the package and external component. Use the full base configuration. Remove the include to disable.
+In a local board YAML add `timers: !include packages/timers.yml` after the base package. In Device Builder select this fork and set zehnder_comfoair_ref and the package ref to the same branch. Append `packages/timers.yml` to the files list.
 
-Changing minutes sends nothing. Press a timed button to apply. Verify 30 minutes sends 1800 seconds. Use existing Boost off, Bypass Auto or Auto Ventilation to cancel.
+Choose 1–720 whole minutes and a mode before pressing Start. Selection alone sends no command. Cancel last timer targets the last timer group started locally since boot. The unit exposes shared timer slots, so a newer external override in that group could also be cancelled. Original buttons remain available. Verify a short boost first.
 
-Validate with `esphome config` and compile before installation. Check startup without the unit, reconnect, then compare readings to the unit display. Preserve existing controls and automations.
+Hardware verification pending. Telemetry extensions use the configured unit node. Packages with freshness checks share a paced 60 s PDO cycle.
