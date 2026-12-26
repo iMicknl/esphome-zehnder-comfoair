@@ -1,0 +1,68 @@
+text_sensor:
+  - platform: template
+    id: fan_at
+    name: Next fan change at
+    device_class: timestamp
+    update_interval: never
+  - id: !extend next_fan_change_in
+    internal: true
+  - platform: template
+    id: bypass_at
+    name: Next bypass change at
+    device_class: timestamp
+    update_interval: never
+  - id: !extend next_bypass_change_in
+    internal: true
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      - can_id: 0x144040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()!=4) return;
+              static int64_t last=0;
+              uint32_t seconds=0;
+              for (int i=0;i<4;i++) seconds|=uint32_t(x[i])<<(8*i);
+              if (seconds==UINT32_MAX || !seconds) {
+                if (last) id(fan_at).publish_state("");
+                last=0;
+                return;
+              }
+              const auto now=id(homeassistant_time).now();
+              if (!now.is_valid()) return;
+              const int64_t target=int64_t(now.timestamp)+seconds;
+              if (llabs(target-last)<=10) return;
+              time_t t=target;
+              struct tm utc;
+              char buf[32];
+              if (!gmtime_r(&t,&utc) || !strftime(buf,sizeof(buf),"%Y-%m-%dT%H:%M:%SZ",&utc)) return;
+              last=target;
+              id(fan_at).publish_state(buf);
+      - can_id: 0x148040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()!=4) return;
+              static int64_t last=0;
+              uint32_t seconds=0;
+              for (int i=0;i<4;i++) seconds|=uint32_t(x[i])<<(8*i);
+              if (seconds==UINT32_MAX || !seconds) {
+                if (last) id(bypass_at).publish_state("");
+                last=0;
+                return;
+              }
+              const auto now=id(homeassistant_time).now();
+              if (!now.is_valid()) return;
+              const int64_t target=int64_t(now.timestamp)+seconds;
+              if (llabs(target-last)<=10) return;
+              time_t t=target;
+              struct tm utc;
+              char buf[32];
+              if (!gmtime_r(&t,&utc) || !strftime(buf,sizeof(buf),"%Y-%m-%dT%H:%M:%SZ",&utc)) return;
+              last=target;
+              id(bypass_at).publish_state(buf);
