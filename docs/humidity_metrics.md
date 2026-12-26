@@ -1,7 +1,7 @@
 # Calculate absolute humidity, dew point and moisture removal
 
-Add `humidity_metrics: !include packages/humidity_metrics.yml` under packages in a local board configuration, or append `packages/humidity_metrics.yml` to the remote package files list. Select the same fork branch for the package and external component. Use the full base configuration. Remove the include to disable.
+In a local board YAML add `humidity_metrics: !include packages/humidity_metrics.yml` after the base package. In Device Builder select this fork and set zehnder_comfoair_ref and the package ref to the same branch. Append `packages/humidity_metrics.yml` to the files list.
 
-Magnus approximation over water. Positive values indicate net removal. Verify at 20 °C and 50% RH (8.6 g/m³, 9.3 °C dew point). No automatic speed changes.
+Shared Magnus calculations over liquid water. The drying potential is extract minus outdoor absolute humidity. Moisture removal is an estimate based on both flows. Missing or stale source measurements yield unknown. No automatic control. See tests/moisture.cpp.
 
-Validate with `esphome config` and compile before installation. Check startup without the unit, reconnect, then compare readings to the unit display. Preserve existing controls and automations.
+Hardware verification pending. Telemetry extensions use the configured unit node. Packages with freshness checks share a paced 60 s PDO cycle.
