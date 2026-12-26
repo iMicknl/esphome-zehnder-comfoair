@@ -1,0 +1,3 @@
+packages:
+  analog_inputs: !include analog_inputs.yml
+  co2_sensors: !include co2_sensors.yml
