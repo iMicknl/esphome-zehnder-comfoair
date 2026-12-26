@@ -3,7 +3,7 @@
 #include <esphome.h>
 #include "airflow_constraints.h"
 #include <cmath>
-#include <functional>
+#include "rmi_client.h"
 
 using namespace esphome; // needed for ESP_LOGx to work
 using namespace esphome::canbus;
@@ -50,6 +50,13 @@ namespace zehnder_comfoair_q
     class ZehnderComfoAirQ : public PollingComponent
     {
     public:
+        RmiClient rmi;
+        std::function<void(uint8_t,uint8_t)> verify_property;
+        void poll_rmi() {
+            rmi.tick(millis(),local_node_id_,unit_node_id_,[this](uint32_t frame,const auto &bytes){
+                send_can_message_(frame,false,bytes);
+            });
+        }
         void setup() override;
         void update() override;
 
@@ -60,6 +67,8 @@ namespace zehnder_comfoair_q
 
         void set_unit_node_id(uint8_t unit_node_id) { unit_node_id_ = unit_node_id; }
 
+        bool require_unit_source=false;
+        uint8_t unit_node() const { return unit_node_id_; }
         void request_all_pdos();
         void request_pdo(uint16_t pdo_id);
 
@@ -200,50 +209,7 @@ namespace zehnder_comfoair_q
             return output;
         }
 
-
-        using Reply = std::function<void(const std::vector<uint8_t>&)>;
-        bool read_rmi(const std::vector<uint8_t>& request, Reply callback) {
-            if (pending_ || request.empty() || request.size()>8) return false;
-            pending_=callback;
-            response_.clear();
-            block_=0;
-            seq_=(command_sequence_number_+1)&3;
-            set_timeout("read_rmi", 1800, [this]() { pending_=nullptr; });
-            send_command(request);
-            return true;
-        }
-
-        void receive_reply(uint32_t frame, const std::vector<uint8_t>& data) {
-            const uint32_t expected=0x1f000000u | (uint32_t(seq_)<<17) |
-                (uint32_t(local_node_id_)<<6) | unit_node_id_;
-            if (!pending_ || (frame & ~0xc000u)!=expected) return;
-            if ((frame&0x8000) || data.empty() || data.size()>8) {
-                pending_=nullptr;
-                return;
-            }
-            if (frame&0x4000) {
-                if ((data[0]&127)!=block_ || data.size()<2 || response_.size()+data.size()-1>128) {
-                    pending_=nullptr;
-                    return;
-                }
-                ++block_;
-                response_.insert(response_.end(),data.begin()+1,data.end());
-                if (!(data[0]&128)) return;
-            } else {
-                if (block_) { pending_=nullptr; return; }
-                response_=data;
-            }
-            cancel_timeout("read_rmi");
-            auto callback=pending_;
-            pending_=nullptr;
-            callback(response_);
-        }
-
     protected:
-        Reply pending_{};
-        std::vector<uint8_t> response_;
-        uint8_t seq_=0, block_=0;
-
         Canbus *parent_ = nullptr;
 
         std::vector<uint16_t> request_ids_{};
@@ -267,3 +233,4 @@ namespace zehnder_comfoair_q
     case pdo_id:                                                                \
         comfoair_component->publish_state(sensor_id, x, unsigned);              \
         break;
+

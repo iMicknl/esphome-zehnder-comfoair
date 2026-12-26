@@ -6,7 +6,7 @@ canbus:
         use_extended_id: true
         remote_transmission_request: false
         then:
-          - lambda: id(comfoair)->receive_reply(can_id,x);
+          - lambda: id(comfoair)->rmi.receive(millis(),can_id,x);
 text_sensor:
   - platform: template
     name: "Zehnder Model"
@@ -23,49 +23,90 @@ text_sensor:
     id: zehnder_hardware
     entity_category: diagnostic
     update_interval: never
+binary_sensor:
   - platform: template
-    name: "Zehnder Serial"
-    id: zehnder_serial
+    name: RMI connected
+    id: rmi_connected
     entity_category: diagnostic
-    update_interval: never
-    disabled_by_default: true
+    device_class: connectivity
+sensor:
+  - platform: template
+    name: RMI failed attempts
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    lambda: return id(comfoair)->rmi.failures;
+  - platform: template
+    name: RMI timeouts
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    lambda: return id(comfoair)->rmi.timeouts;
+  - platform: template
+    name: RMI rejected requests
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    lambda: return id(comfoair)->rmi.rejected;
+esphome:
+  on_boot:
+    priority: 600
+    then:
+      - lambda: id(comfoair)->require_unit_source=true;
+      - lambda: id(comfoair)->rmi.enabled=true;
 interval:
-  - interval: 300s
+  - interval: 250ms
+    then:
+      - lambda: id(comfoair)->poll_rmi();
+  - interval: 5s
+    startup_delay: 30s
+    then:
+      - lambda: id(rmi_connected).publish_state(id(comfoair)->rmi.healthy(millis()));
+  - interval: 30s
     startup_delay: 20s
     then:
       - lambda: |-
-          id(comfoair)->read_rmi({1,1,1,16,8}, [](const std::vector<uint8_t>& d) {
+          static uint32_t last=0;
+          if (id(zehnder_model).has_state() && id(comfoair)->rmi.healthy(millis()) && millis()-last<86400000UL) return;
+          id(comfoair)->rmi.queue({1,1,1,16,8}, [](const std::vector<uint8_t>& d) {
             std::string value(d.begin(),std::find(d.begin(),d.end(),0));
-            if (value.empty()) return;
+            if (value.empty() || !std::all_of(value.begin(),value.end(),[](unsigned char ch){return ch>=32 && ch<127;})) return false;
             if (id(zehnder_model).state!=value) id(zehnder_model).publish_state(value);
+            last=millis();
+            return true;
           });
-  - interval: 300s
+  - interval: 30s
     startup_delay: 23s
     then:
       - lambda: |-
-          id(comfoair)->read_rmi({1,1,1,16,6}, [](const std::vector<uint8_t>& d) {
-            if (d.size()!=4) return;
+          static uint32_t last=0;
+          if (id(zehnder_firmware).has_state() && id(comfoair)->rmi.healthy(millis()) && millis()-last<86400000UL) return;
+          id(comfoair)->rmi.queue({1,1,1,16,6}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=4) return false;
             const uint32_t n=d[0]|(uint32_t(d[1])<<8)|(uint32_t(d[2])<<16)|(uint32_t(d[3])<<24);
             char buf[32];
             snprintf(buf,sizeof(buf),"%c%u.%u.%u","UDPR"[n>>30],unsigned((n>>20)&1023),unsigned((n>>10)&1023),unsigned(n&1023));
             std::string value(buf);
             if (id(zehnder_firmware).state!=value) id(zehnder_firmware).publish_state(value);
+            last=millis();
+            return true;
           });
-  - interval: 300s
+  - interval: 30s
     startup_delay: 26s
     then:
       - lambda: |-
-          id(comfoair)->read_rmi({1,1,1,16,5}, [](const std::vector<uint8_t>& d) {
-            if (d.size()!=1) return;
+          static uint32_t last=0;
+          if (id(zehnder_hardware).has_state() && id(comfoair)->rmi.healthy(millis()) && millis()-last<86400000UL) return;
+          id(comfoair)->rmi.queue({1,1,1,16,5}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=1) return false;
             std::string value=std::to_string(d[0]);
             if (id(zehnder_hardware).state!=value) id(zehnder_hardware).publish_state(value);
+            last=millis();
+            return true;
           });
-  - interval: 300s
-    startup_delay: 29s
+  - interval: 45s
+    startup_delay: 35s
     then:
       - lambda: |-
-          id(comfoair)->read_rmi({1,1,1,16,4}, [](const std::vector<uint8_t>& d) {
-            std::string value(d.begin(),std::find(d.begin(),d.end(),0));
-            if (value.empty()) return;
-            if (id(zehnder_serial).state!=value) id(zehnder_serial).publish_state(value);
+          id(comfoair)->rmi.queue({1,1,1,16,5}, [](const auto &d){
+            auto value=std::to_string(d[0]);
+            if (id(zehnder_hardware).state!=value) id(zehnder_hardware).publish_state(value);
+            return true;
           });

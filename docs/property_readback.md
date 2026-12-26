@@ -1,7 +1,7 @@
 # Reconcile humidity and temperature controls with device settings
 
-Add `property_readback: !include packages/property_readback.yml` under packages in a local board configuration, or append `packages/property_readback.yml` to the remote package files list. Select the same fork branch for the package and external component. Use the full base configuration. Remove the include to disable.
+In a local board YAML add `property_readback: !include packages/property_readback.yml` after the base package. In Device Builder select this fork and set zehnder_comfoair_ref and the package ref to the same branch. Append `packages/property_readback.yml` to the files list.
 
-Include rmi_device_info.yml too. Change settings on the physical display and verify the three selects within two polling cycles. Existing optimistic writes remain until the next successful read.
+Include packages/rmi_device_info.yml first. Temperature passive, humidity comfort and humidity protection start without a restored value. Only a valid read updates the select. Last setting verification reports the latest request, with a 30 s confirmation limit. The previous confirmed value can remain displayed during an outage. Check RMI connected before acting on it.
 
-Validate with `esphome config` and compile before installation. Check startup without the unit, reconnect, then compare readings to the unit display. Preserve existing controls and automations.
+Hardware verification pending. Telemetry extensions use the configured unit node. Packages with freshness checks share a paced 60 s PDO cycle.
