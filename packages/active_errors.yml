@@ -10,19 +10,42 @@ binary_sensor:
     device_class: problem
     name: Unit alarm
     entity_category: diagnostic
+globals:
+  - id: alarm_seen
+    type: uint32_t
+    initial_value: '0'
 interval:
+  - interval: 10s
+    then:
+      - lambda: |-
+          if (id(alarm_seen) && millis()-id(alarm_seen)>150000) {
+            id(alarm_seen)=0;
+            id(unit_alarm).invalidate_state();
+            id(active_error_codes).publish_state("Stale");
+          }
   - interval: 60s
     startup_delay: 32s
     then:
       - lambda: |-
-          id(comfoair)->read_rmi({0x80,3,1}, [](const std::vector<uint8_t>& d) {
-            if (d.size()!=32) return;
+          id(comfoair)->rmi.queue({0x80,3,1}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=32) return false;
+            id(alarm_seen)=millis();
             std::string codes;
             for (unsigned i=0;i<256;i++) if (d[i/8]&(1u<<(i%8))) {
               if (!codes.empty()) codes+=",";
               codes+=std::to_string(i);
+              switch(i) {
+                case 51: case 55: codes+=" Exhaust fan"; break;
+                case 52: case 56: codes+=" Supply fan"; break;
+                case 53: codes+=" Exhaust pressure"; break;
+                case 54: codes+=" Supply pressure"; break;
+                case 57: codes+=" Exhaust flow"; break;
+                case 58: codes+=" Supply flow"; break;
+                case 62: codes+=" Imbalance"; break;
+              }
             }
             id(unit_alarm).publish_state(!codes.empty());
             if (codes.size()>250) codes=codes.substr(0,247)+"...";
             id(active_error_codes).publish_state(codes.empty() ? "None" : codes);
+            return true;
           });

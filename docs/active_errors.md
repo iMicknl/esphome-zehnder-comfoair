@@ -1,7 +1,7 @@
 # Read active ventilation alarms and error numbers
 
-Add `active_errors: !include packages/active_errors.yml` under packages in a local board configuration, or append `packages/active_errors.yml` to the remote package files list. Select the same fork branch for the package and external component. Use the full base configuration. Remove the include to disable.
+In a local board YAML add `active_errors: !include packages/active_errors.yml` after the base package. In Device Builder select this fork and set zehnder_comfoair_ref and the package ref to the same branch. Append `packages/active_errors.yml` to the files list.
 
-Include rmi_device_info.yml too. Compare the 32-byte error bitmap against an existing maintenance alert. Last successful read is retained on timeout. No resets. Firmware-specific descriptions pending.
+Include packages/rmi_device_info.yml first. A 32-byte bitmap drives the problem sensor. After 150 s without a valid reading the alarm becomes unknown. Common fan, pressure and flow codes have labels. Other codes retain numeric IDs because firmware mappings vary. No reset writes. Check an existing alert without inducing faults.
 
-Validate with `esphome config` and compile before installation. Check startup without the unit, reconnect, then compare readings to the unit display. Preserve existing controls and automations.
+Hardware verification pending. Telemetry extensions use the configured unit node. Packages with freshness checks share a paced 60 s PDO cycle.

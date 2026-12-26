@@ -1,7 +1,9 @@
 # Read Zehnder model and firmware via bounded RMI requests
 
-Add `rmi_device_info: !include packages/rmi_device_info.yml` under packages in a local board configuration, or append `packages/rmi_device_info.yml` to the remote package files list. Select the same fork branch for the package and external component. Use the full base configuration. Remove the include to disable.
+In a local board YAML add `rmi_device_info: !include packages/rmi_device_info.yml` after the base package. In Device Builder select this fork and set zehnder_comfoair_ref and the package ref to the same branch. Append `packages/rmi_device_info.yml` to the files list.
 
-Use zehnder_comfoair_ref matching the fork branch. One outstanding read, 1.8 s timeout, retry on next cycle. Check node and sequence matching, multi-frame model, and version against the display. Serial disabled by default. Protocol reference: michaelarnauts/aiocomfoconnect docs/PROTOCOL-RMI.md.
+The client accepts only known GET requests, with eight slots, one in flight, 1.8 s response timeout, two retries for transient transport failures and no automatic write retries. An incoming control command interrupts the pending read. Writes use 0/1 and reads 2/3 when enabled. Each read sequence is held for 5 s after completion. This limits stale responses but cannot distinguish a valid same-shaped reply delayed beyond reuse. Verify reply sequence echo on the actual unit before relying on data.
 
-Validate with `esphome config` and compile before installation. Check startup without the unit, reconnect, then compare readings to the unit display. Preserve existing controls and automations.
+Model and firmware refresh daily while healthy. Hardware revision is also the 45 s heartbeat. RMI connectivity expires after 100 s without a valid reply. Serial requires a separate packages/zehnder_serial.yml include. Avoid verbose CAN logs with private identifiers. Test using g++ -std=c++17 tests/rmi_transport.cpp -o /tmp/rmi && /tmp/rmi.
+
+Hardware verification pending. Telemetry extensions use the configured unit node. Packages with freshness checks share a paced 60 s PDO cycle.

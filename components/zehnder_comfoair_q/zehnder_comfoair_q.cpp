@@ -82,12 +82,16 @@ namespace zehnder_comfoair_q
     void ZehnderComfoAirQ::send_command_set_property(uint8_t unit_id, uint8_t subunit_id, uint8_t property_id, uint8_t property_value)
     {
         send_command({0x03, unit_id, subunit_id, property_id, property_value});
+        if (verify_property && unit_id == 0x1d && subunit_id == 1)
+            verify_property(property_id,property_value);
     }
 
     void ZehnderComfoAirQ::send_command(const std::vector<uint8_t> &command)
     {
+        if (rmi.enabled) rmi.writing(millis());
         auto is_multi_message_command = command.size() > 8;
-        auto can_id = get_command_can_id_(is_multi_message_command, get_command_next_sequence_number_());
+        auto sequence = get_command_next_sequence_number_();
+        auto can_id = get_command_can_id_(is_multi_message_command, rmi.enabled ? sequence & 1 : sequence);
 
         if (is_multi_message_command)
         {
