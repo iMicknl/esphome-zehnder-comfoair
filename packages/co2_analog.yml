@@ -1,0 +1,198 @@
+zehnder_comfoair_q:
+  request_ids: [369, 370, 371, 372, 1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031]
+sensor:
+  - platform: template
+    name: "Analog Input 1"
+    id: analog_input_1
+    update_interval: never
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    unit_of_measurement: "V"
+    state_class: measurement
+    device_class: voltage
+  - platform: template
+    name: "Analog Input 2"
+    id: analog_input_2
+    update_interval: never
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    unit_of_measurement: "V"
+    state_class: measurement
+    device_class: voltage
+  - platform: template
+    name: "Analog Input 3"
+    id: analog_input_3
+    update_interval: never
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    unit_of_measurement: "V"
+    state_class: measurement
+    device_class: voltage
+  - platform: template
+    name: "Analog Input 4"
+    id: analog_input_4
+    update_interval: never
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    unit_of_measurement: "V"
+    state_class: measurement
+    device_class: voltage
+  - platform: template
+    name: "Co2 Sensor 1"
+    id: co2_sensor_1
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "ppm"
+    state_class: measurement
+    device_class: carbon_dioxide
+  - platform: template
+    name: "Co2 Sensor 2"
+    id: co2_sensor_2
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "ppm"
+    state_class: measurement
+    device_class: carbon_dioxide
+  - platform: template
+    name: "Co2 Sensor 3"
+    id: co2_sensor_3
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "ppm"
+    state_class: measurement
+    device_class: carbon_dioxide
+  - platform: template
+    name: "Co2 Sensor 4"
+    id: co2_sensor_4
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "ppm"
+    state_class: measurement
+    device_class: carbon_dioxide
+  - platform: template
+    name: "Co2 Sensor 5"
+    id: co2_sensor_5
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "ppm"
+    state_class: measurement
+    device_class: carbon_dioxide
+  - platform: template
+    name: "Co2 Sensor 6"
+    id: co2_sensor_6
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "ppm"
+    state_class: measurement
+    device_class: carbon_dioxide
+  - platform: template
+    name: "Co2 Sensor 7"
+    id: co2_sensor_7
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "ppm"
+    state_class: measurement
+    device_class: carbon_dioxide
+  - platform: template
+    name: "Co2 Sensor 8"
+    id: co2_sensor_8
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "ppm"
+    state_class: measurement
+    device_class: carbon_dioxide
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      - can_id: 0x5c4040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==1) id(analog_input_1).publish_state(x[0]*0.1f);
+      - can_id: 0x5c8040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==1) id(analog_input_2).publish_state(x[0]*0.1f);
+      - can_id: 0x5cc040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==1) id(analog_input_3).publish_state(x[0]*0.1f);
+      - can_id: 0x5d0040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==1) id(analog_input_4).publish_state(x[0]*0.1f);
+      - can_id: 0x1000040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(co2_sensor_1).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x1004040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(co2_sensor_2).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x1008040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(co2_sensor_3).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x100c040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(co2_sensor_4).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x1010040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(co2_sensor_5).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x1014040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(co2_sensor_6).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x1018040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(co2_sensor_7).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x101c040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(co2_sensor_8).publish_state((x[0]|(uint16_t(x[1])<<8)));
