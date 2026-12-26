@@ -1,7 +1,7 @@
 # Expose preheater consumption and integrated energy estimates
 
-Add `energy_monitoring: !include packages/energy_monitoring.yml` under packages in a local board configuration, or append `packages/energy_monitoring.yml` to the remote package files list. Select the same fork branch for the package and external component. Use the full base configuration. Remove the include to disable.
+In a local board YAML add `energy_monitoring: !include packages/energy_monitoring.yml` after the base package. In Device Builder select this fork and set zehnder_comfoair_ref and the package ref to the same branch. Append `packages/energy_monitoring.yml` to the files list.
 
-Based on the telemetry proposed by ArturDevCraft and tudstudent. Verify PDO 144–146 against the display. Estimates integrate reported watts since boot independently of native counters. Missing readings can bias estimates. Combined watts exclude auxiliary electronics.
+Based on telemetry work by ArturDevCraft and tudstudent. Compare native counters and instantaneous watts first. Raw watts are integrated only from an observed 1 kWh transition. A gap freezes interpolation until a new boundary. Fraction checkpoints use 0.01 kWh steps. After power loss a small fraction can be lost. Estimated totals use total rather than total_increasing to avoid interpreting a small drop as a meter reset. Do not count estimates and hardware totals together. See tests/energy_estimate.cpp.
 
-Validate with `esphome config` and compile before installation. Check startup without the unit, reconnect, then compare readings to the unit display. Preserve existing controls and automations.
+Hardware verification pending. Telemetry extensions use the configured unit node. Packages with freshness checks share a paced 60 s PDO cycle.

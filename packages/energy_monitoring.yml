@@ -1,10 +1,13 @@
 zehnder_comfoair_q:
+  request_interval: 60s
   request_ids: [144, 145, 146]
 sensor:
   - platform: template
     name: "Preheater Energy Ytd"
     id: preheater_energy_ytd
     update_interval: never
+    filters:
+      - timeout: 150s
     accuracy_decimals: 0
     entity_category: diagnostic
     unit_of_measurement: "kWh"
@@ -14,6 +17,8 @@ sensor:
     name: "Preheater Energy Total"
     id: preheater_energy_total
     update_interval: never
+    filters:
+      - timeout: 150s
     accuracy_decimals: 0
     entity_category: diagnostic
     unit_of_measurement: "kWh"
@@ -23,6 +28,8 @@ sensor:
     name: "Preheater Power"
     id: preheater_power
     update_interval: never
+    filters:
+      - timeout: 150s
     accuracy_decimals: 0
     entity_category: diagnostic
     unit_of_measurement: "W"
@@ -35,48 +42,72 @@ sensor:
     state_class: measurement
     update_interval: 60s
     lambda: |-
-      return id(power).state+id(preheater_power).state;
-  - platform: integration
-    name: Estimated power energy
-    sensor: power
-    time_unit: h
-    integration_method: left
-    unit_of_measurement: kWh
+      if (!id(vent_est).sampled || millis()-id(vent_est).measured>90000 ||
+          !id(heat_est).sampled || millis()-id(heat_est).measured>90000) return NAN;
+      return float(id(vent_est).watts+id(heat_est).watts);
+  - platform: template
+    name: Estimated ventilation energy
+    update_interval: 30s
     device_class: energy
-    accuracy_decimals: 3
-    filters:
-      - multiply: 0.001
-  - platform: integration
-    name: Estimated preheater power energy
-    sensor: preheater_power
-    time_unit: h
-    integration_method: left
+    state_class: total
     unit_of_measurement: kWh
-    device_class: energy
     accuracy_decimals: 3
-    filters:
-      - multiply: 0.001
+    lambda: |-
+      auto &meter=id(vent_est);
+      const float reading=meter.value(millis());
+      if (!std::isfinite(reading)) return NAN;
+      auto &saved=id(vent_saved);
+      if (int(saved)==meter.counter && saved>reading) return saved;
+      if (int(saved)!=meter.counter || reading-saved>=0.01f) saved=reading;
+      return reading;
+  - platform: template
+    name: Estimated preheater energy
+    update_interval: 30s
+    device_class: energy
+    state_class: total
+    unit_of_measurement: kWh
+    accuracy_decimals: 3
+    lambda: |-
+      auto &meter=id(heat_est);
+      const float reading=meter.value(millis());
+      if (!std::isfinite(reading)) return NAN;
+      auto &saved=id(heat_saved);
+      if (int(saved)==meter.counter && saved>reading) return saved;
+      if (int(saved)!=meter.counter || reading-saved>=0.01f) saved=reading;
+      return reading;
+globals:
+  - id: heat_saved
+    type: float
+    restore_value: true
+    initial_value: '-1'
+  - id: vent_saved
+    type: float
+    restore_value: true
+    initial_value: '-1'
+  - id: vent_est
+    type: zehnder_comfoair_q::EnergyEstimate
+  - id: heat_est
+    type: zehnder_comfoair_q::EnergyEstimate
 canbus:
   - id: !extend comfoair_canbus
     on_frame:
-      - can_id: 0x240040
-        can_id_mask: 0x1fffffc0
+      - can_id: 0x40
+        can_id_mask: 0x1e003fc0
         use_extended_id: true
         remote_transmission_request: false
         then:
           - lambda: |-
-              if (x.size()==2) id(preheater_energy_ytd).publish_state((x[0]|(uint16_t(x[1])<<8)));
-      - can_id: 0x244040
-        can_id_mask: 0x1fffffc0
-        use_extended_id: true
-        remote_transmission_request: false
-        then:
-          - lambda: |-
-              if (x.size()==2) id(preheater_energy_total).publish_state((x[0]|(uint16_t(x[1])<<8)));
-      - can_id: 0x248040
-        can_id_mask: 0x1fffffc0
-        use_extended_id: true
-        remote_transmission_request: false
-        then:
-          - lambda: |-
-              if (x.size()==2) id(preheater_power).publish_state((x[0]|(uint16_t(x[1])<<8)));
+              if ((can_id&63)!=id(comfoair)->unit_node() || x.size()!=2) return;
+              const uint16_t v=uint16_t(x[0])|(uint16_t(x[1])<<8);
+              switch(can_id>>14) {
+                case 128: id(vent_est).sample(millis(),v); break;
+                case 130: id(vent_est).sync(millis(),v); break;
+                case 144: id(preheater_energy_ytd).publish_state(v); break;
+                case 145: id(heat_est).sync(millis(),v); id(preheater_energy_total).publish_state(v); break;
+                case 146: id(heat_est).sample(millis(),v); id(preheater_power).publish_state(v); break;
+              }
+esphome:
+  on_boot:
+    priority: 600
+    then:
+      - lambda: id(comfoair)->require_unit_source=true;
