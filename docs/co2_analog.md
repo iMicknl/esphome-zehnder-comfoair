@@ -1,7 +1,7 @@
 # Add optional OptionBox voltage and native CO2 readings
 
-Add `co2_analog: !include packages/co2_analog.yml` under packages in a local board configuration, or append `packages/co2_analog.yml` to the remote package files list. Select the same fork branch for the package and external component. Use the full base configuration. Remove the include to disable.
+In a local board YAML add `co2_analog: !include packages/co2_analog.yml` after the base package. In Device Builder select this fork and set zehnder_comfoair_ref and the package ref to the same branch. Append `packages/co2_analog.yml` to the files list.
 
-Based on PDO research by tudstudent and aiocomfoconnect. Dedicated exact filters accept high IDs. Verify 75 gives 7.5 V and a little-endian 0x0320 gives 800 ppm. No voltage-to-ppm assumption. Requires corresponding accessories.
+Based on PDO research from tudstudent and aiocomfoconnect. Prefer including only packages/analog_inputs.yml or packages/co2_sensors.yml when applicable. The combined package enables both. The substitutions analog_inputs_node and co2_sensors_node default to zero (configured unit node), or select a verified source 1–63. Values expire after 150 seconds. No conversion of arbitrary voltages to ppm.
 
-Validate with `esphome config` and compile before installation. Check startup without the unit, reconnect, then compare readings to the unit display. Preserve existing controls and automations.
+Hardware verification pending. Telemetry extensions use the configured unit node. Packages with freshness checks share a paced 60 s PDO cycle.

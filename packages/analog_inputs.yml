@@ -1,0 +1,98 @@
+substitutions:
+  analog_inputs_node: "0"
+zehnder_comfoair_q:
+  request_interval: 60s
+  request_ids: [369, 370, 371, 372]
+sensor:
+  - platform: template
+    name: "Analog Input 1"
+    id: analog_input_1
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    unit_of_measurement: "V"
+    state_class: measurement
+    device_class: voltage
+  - platform: template
+    name: "Analog Input 2"
+    id: analog_input_2
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    unit_of_measurement: "V"
+    state_class: measurement
+    device_class: voltage
+  - platform: template
+    name: "Analog Input 3"
+    id: analog_input_3
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    unit_of_measurement: "V"
+    state_class: measurement
+    device_class: voltage
+  - platform: template
+    name: "Analog Input 4"
+    id: analog_input_4
+    update_interval: never
+    filters:
+      - timeout: 150s
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    unit_of_measurement: "V"
+    state_class: measurement
+    device_class: voltage
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      - can_id: 0x5c4040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              constexpr int source=$analog_inputs_node;
+              static_assert(source>=0 && source<=63);
+              if ((can_id&63)!=(source?source:id(comfoair)->unit_node())) return;
+              if (x.size()==1 && x[0]<=100) id(analog_input_1).publish_state(x[0]*0.1f);
+      - can_id: 0x5c8040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              constexpr int source=$analog_inputs_node;
+              static_assert(source>=0 && source<=63);
+              if ((can_id&63)!=(source?source:id(comfoair)->unit_node())) return;
+              if (x.size()==1 && x[0]<=100) id(analog_input_2).publish_state(x[0]*0.1f);
+      - can_id: 0x5cc040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              constexpr int source=$analog_inputs_node;
+              static_assert(source>=0 && source<=63);
+              if ((can_id&63)!=(source?source:id(comfoair)->unit_node())) return;
+              if (x.size()==1 && x[0]<=100) id(analog_input_3).publish_state(x[0]*0.1f);
+      - can_id: 0x5d0040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              constexpr int source=$analog_inputs_node;
+              static_assert(source>=0 && source<=63);
+              if ((can_id&63)!=(source?source:id(comfoair)->unit_node())) return;
+              if (x.size()==1 && x[0]<=100) id(analog_input_4).publish_state(x[0]*0.1f);
+esphome:
+  on_boot:
+    priority: 600
+    then:
+      - lambda: id(comfoair)->require_unit_source=true;
