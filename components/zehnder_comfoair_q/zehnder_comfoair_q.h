@@ -3,6 +3,7 @@
 #include <esphome.h>
 #include "airflow_constraints.h"
 #include <cmath>
+#include "rmi_client.h"
 
 using namespace esphome; // needed for ESP_LOGx to work
 using namespace esphome::canbus;
@@ -49,6 +50,13 @@ namespace zehnder_comfoair_q
     class ZehnderComfoAirQ : public PollingComponent
     {
     public:
+        RmiClient rmi;
+        std::function<void(uint8_t,uint8_t)> verify_property;
+        void poll_rmi() {
+            rmi.tick(millis(),local_node_id_,unit_node_id_,[this](uint32_t frame,const auto &bytes){
+                send_can_message_(frame,false,bytes);
+            });
+        }
         void setup() override;
         void update() override;
 
@@ -59,6 +67,8 @@ namespace zehnder_comfoair_q
 
         void set_unit_node_id(uint8_t unit_node_id) { unit_node_id_ = unit_node_id; }
 
+        bool require_unit_source=false;
+        uint8_t unit_node() const { return unit_node_id_; }
         void request_all_pdos();
         void request_pdo(uint16_t pdo_id);
 
@@ -223,3 +233,4 @@ namespace zehnder_comfoair_q
     case pdo_id:                                                                \
         comfoair_component->publish_state(sensor_id, x, unsigned);              \
         break;
+
