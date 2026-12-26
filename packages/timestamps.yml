@@ -13,56 +13,19 @@ text_sensor:
     update_interval: never
   - id: !extend next_bypass_change_in
     internal: true
-canbus:
-  - id: !extend comfoair_canbus
-    on_frame:
-      - can_id: 0x144040
-        can_id_mask: 0x1fffffc0
-        use_extended_id: true
-        remote_transmission_request: false
-        then:
-          - lambda: |-
-              if (x.size()!=4) return;
-              static int64_t last=0;
-              uint32_t seconds=0;
-              for (int i=0;i<4;i++) seconds|=uint32_t(x[i])<<(8*i);
-              if (seconds==UINT32_MAX || !seconds) {
-                if (last) id(fan_at).publish_state("");
-                last=0;
-                return;
-              }
-              const auto now=id(homeassistant_time).now();
-              if (!now.is_valid()) return;
-              const int64_t target=int64_t(now.timestamp)+seconds;
-              if (llabs(target-last)<=10) return;
-              time_t t=target;
-              struct tm utc;
-              char buf[32];
-              if (!gmtime_r(&t,&utc) || !strftime(buf,sizeof(buf),"%Y-%m-%dT%H:%M:%SZ",&utc)) return;
-              last=target;
-              id(fan_at).publish_state(buf);
-      - can_id: 0x148040
-        can_id_mask: 0x1fffffc0
-        use_extended_id: true
-        remote_transmission_request: false
-        then:
-          - lambda: |-
-              if (x.size()!=4) return;
-              static int64_t last=0;
-              uint32_t seconds=0;
-              for (int i=0;i<4;i++) seconds|=uint32_t(x[i])<<(8*i);
-              if (seconds==UINT32_MAX || !seconds) {
-                if (last) id(bypass_at).publish_state("");
-                last=0;
-                return;
-              }
-              const auto now=id(homeassistant_time).now();
-              if (!now.is_valid()) return;
-              const int64_t target=int64_t(now.timestamp)+seconds;
-              if (llabs(target-last)<=10) return;
-              time_t t=target;
-              struct tm utc;
-              char buf[32];
-              if (!gmtime_r(&t,&utc) || !strftime(buf,sizeof(buf),"%Y-%m-%dT%H:%M:%SZ",&utc)) return;
-              last=target;
-              id(bypass_at).publish_state(buf);
+esphome:
+  on_boot:
+    priority: 600
+    then:
+      - lambda: id(comfoair)->require_unit_source=true;
+      - lambda: |-
+          id(comfoair)->fan_countdown=id(next_fan_change_in);
+          id(comfoair)->use_deadlines=true;
+interval:
+  - interval: 2s
+    then:
+      - lambda: |-
+          const auto now=id(homeassistant_time).now();
+          const int64_t epoch=now.is_valid()?now.timestamp:0;
+          id(comfoair)->deadlines[0].refresh(id(fan_at),epoch);
+          id(comfoair)->deadlines[1].refresh(id(bypass_at),epoch);
