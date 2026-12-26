@@ -1,0 +1,72 @@
+globals:
+  - id: recovery_allowed
+    type: bool
+    initial_value: "false"
+  - id: recovery_seen
+    type: std::array<uint32_t, 8>
+zehnder_comfoair_q:
+  request_interval: 60s
+  request_ids: [230]
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      - can_id: 0x40
+        can_id_mask: 0x1e003fc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if ((can_id&63)!=id(comfoair)->unit_node()) return;
+              switch(can_id>>14) {
+                case 274: if(x.size()==2) id(recovery_seen)[0]=millis(); break;
+                case 277: if(x.size()==2) id(recovery_seen)[1]=millis(); break;
+                case 278: if(x.size()==2) id(recovery_seen)[2]=millis(); break;
+                case 119: if(x.size()==2) id(recovery_seen)[3]=millis(); break;
+                case 120: if(x.size()==2) id(recovery_seen)[4]=millis(); break;
+                case 227: if(x.size()==1) id(recovery_seen)[5]=millis(); break;
+                case 230:
+                  id(recovery_allowed)=x.size()==8 && (x[5]&32) && !(x[1]&6);
+                  if(x.size()==8) id(recovery_seen)[6]=millis();
+                  break;
+                case 128: if(x.size()==2) id(recovery_seen)[7]=millis(); break;
+              }
+sensor:
+  - platform: template
+    name: "Temperature recovery estimate"
+    unit_of_measurement: "%"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      for(int i:{0,1,2,5,6,3,4}) { auto t=id(recovery_seen)[i]; if(!t || millis()-t>150000) return NAN; }
+      const float a=id(extract_air_temp).state, b=id(pre_heater_temp_after).state, s=id(supply_air_temp).state;
+      if (!(id(supply_fan_flow).state>0 && id(exhaust_fan_flow).state>0) ||
+          fabsf(a-b)<3 || !id(recovery_allowed)) return NAN;
+      const float eta=100*(s-b)/(a-b);
+      if (id(bypass_state).state != 0 || fabsf(a-b)<3 || !std::isfinite(eta) || eta<0 || eta>100) return NAN;
+      return eta;
+  - platform: template
+    name: "Specific ventilation power"
+    unit_of_measurement: "W/(m³/h)"
+    accuracy_decimals: 3
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      for(int i:{3,4,7}) { auto t=id(recovery_seen)[i]; if(!t || millis()-t>150000) return NAN; }
+      const float flow=(id(supply_fan_flow).state+id(exhaust_fan_flow).state)/2;
+      if (!(flow>0)) return NAN;
+      return id(power).state/flow;
+  - platform: template
+    name: "Supply minus exhaust"
+    unit_of_measurement: "m³/h"
+    accuracy_decimals: 1
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      for(int i:{3,4}) { auto t=id(recovery_seen)[i]; if(!t || millis()-t>150000) return NAN; }
+      return id(supply_fan_flow).state-id(exhaust_fan_flow).state;
+esphome:
+  on_boot:
+    priority: 600
+    then:
+      - lambda: id(comfoair)->require_unit_source=true;
