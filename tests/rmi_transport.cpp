@@ -1,0 +1,71 @@
+#include "../components/zehnder_comfoair_q/rmi_client.h"
+#include <cassert>
+using Client = zehnder_comfoair_q::RmiClient;
+int main() {
+  Client c;
+  int calls = 0, sends = 0;
+  uint32_t reply = 0;
+  auto send = [&](uint32_t id, const auto &cmd) {
+    assert(((id >> 6) & 63) == 22 && (id & 63) == 42 && (id & 0x10000));
+    reply = (id & 0xfffe0000u) | (42 << 6) | 22;
+    ++sends;
+  };
+  auto tick = [&](uint32_t t) { c.tick(t, 42, 22, send); };
+  auto cb = [&](const auto &data) {
+    ++calls;
+    return true;
+  };
+  Client::Bytes model{1, 1, 1, 16, 8}, fw{1, 1, 1, 16, 6};
+  assert(!c.queue({3, 1, 1, 16, 6}, cb));
+  assert(c.queue(model, cb));
+  assert(c.queue(model, cb));
+  assert(c.queue(fw, cb));
+  tick(0);
+  auto first = reply;
+  c.receive(1, reply ^ 1, {1});
+  c.receive(1, reply ^ 64, {1});
+  c.receive(1, reply ^ 0x20000, {1});
+  assert(!calls && !c.failures);
+  c.receive(2, reply | 0x4000, {0, 1});
+  c.receive(3, reply | 0x4000, {129, 1, 2, 3});
+  assert(!calls && c.failures == 1);
+  tick(100);
+  assert(first != reply);
+  c.receive(101, first, {1, 2, 3, 4});
+  assert(!calls);
+  c.receive(102, reply, {1, 2, 3, 4});
+  assert(calls == 1);
+  tick(200);
+  assert(sends == 2);
+  tick(5100);
+  c.receive(5101, reply | 0x4000, {0, 1, 2, 3, 4, 5, 6, 7});
+  c.receive(5102, reply | 0x4000, {129, 8, 9});
+  assert(calls == 2);
+  tick(11000);
+  assert(sends == 3);
+  c.queue(fw, cb);
+  tick(12000);
+  auto old = reply;
+  tick(13800);
+  assert(reply != old && c.timeouts == 1);
+  c.receive(13801, old, {1, 2, 3, 4});
+  assert(calls == 2);
+  c.writing(13802);
+  c.receive(13803, reply, {1, 2, 3, 4});
+  assert(calls == 2);
+  tick(13804);
+  assert(sends == 5);
+  tick(19000);
+  c.receive(19001, reply | 0x8000, {1});
+  tick(30000);
+  assert(sends == 6);
+  c.queue(model, cb);
+  tick(31000);
+  tick(33000);
+  tick(35000);
+  tick(39000);
+  tick(42000);
+  tick(50000);
+  assert(sends == 9 && c.timeouts == 4);
+  assert(!c.healthy(150000));
+}
