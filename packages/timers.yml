@@ -1,0 +1,39 @@
+number:
+  - platform: template
+    name: Override duration
+    id: override_minutes
+    min_value: 1
+    max_value: 720
+    step: 1
+    unit_of_measurement: min
+    optimistic: true
+    initial_value: 30
+button:
+  - platform: template
+    name: Timed Boost
+    on_press:
+      - lambda: id(comfoair)->set_boost(uint32_t(id(override_minutes).state)*60);
+  - platform: template
+    name: Timed Open bypass
+    on_press:
+      - lambda: id(comfoair)->set_bypass_mode(zehnder_comfoair_q::BYPASS_ACTIVATE, uint32_t(id(override_minutes).state)*60);
+  - platform: template
+    name: Timed Close bypass
+    on_press:
+      - lambda: id(comfoair)->set_bypass_mode(zehnder_comfoair_q::BYPASS_DEACTIVATE, uint32_t(id(override_minutes).state)*60);
+  - platform: template
+    name: Timed Away
+    on_press:
+      - lambda: id(comfoair)->send_command_set_timer(true, 1, 1, 0, uint32_t(id(override_minutes).state)*60);
+  - platform: template
+    name: Timed Low
+    on_press:
+      - lambda: id(comfoair)->send_command_set_timer(true, 1, 1, 1, uint32_t(id(override_minutes).state)*60);
+  - platform: template
+    name: Timed Medium
+    on_press:
+      - lambda: id(comfoair)->send_command_set_timer(true, 1, 1, 2, uint32_t(id(override_minutes).state)*60);
+  - platform: template
+    name: Timed High
+    on_press:
+      - lambda: id(comfoair)->send_command_set_timer(true, 1, 1, 3, uint32_t(id(override_minutes).state)*60);
