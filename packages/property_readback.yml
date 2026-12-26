@@ -1,0 +1,28 @@
+interval:
+  - interval: 60s
+    startup_delay: 35s
+    then:
+      - lambda: |-
+          id(comfoair)->read_rmi({1,0x1d,1,16,4}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=1 || d[0]>2) return;
+            const char *options[]={"Off","Auto only","On"};
+            id(temperature_passive_select).publish_state(options[d[0]]);
+          });
+  - interval: 60s
+    startup_delay: 38s
+    then:
+      - lambda: |-
+          id(comfoair)->read_rmi({1,0x1d,1,16,6}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=1 || d[0]>2) return;
+            const char *options[]={"Off","Auto only","On"};
+            id(humidity_comfort_select).publish_state(options[d[0]]);
+          });
+  - interval: 60s
+    startup_delay: 41s
+    then:
+      - lambda: |-
+          id(comfoair)->read_rmi({1,0x1d,1,16,7}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=1 || d[0]>2) return;
+            const char *options[]={"Off","Auto only","On"};
+            id(humidity_protection_select).publish_state(options[d[0]]);
+          });
