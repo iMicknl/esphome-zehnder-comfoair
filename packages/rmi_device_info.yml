@@ -1,0 +1,71 @@
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      - can_id: 0x1f000000
+        can_id_mask: 0x1f010000
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: id(comfoair)->receive_reply(can_id,x);
+text_sensor:
+  - platform: template
+    name: "Zehnder Model"
+    id: zehnder_model
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "Zehnder Firmware"
+    id: zehnder_firmware
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "Zehnder Hardware"
+    id: zehnder_hardware
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    name: "Zehnder Serial"
+    id: zehnder_serial
+    entity_category: diagnostic
+    update_interval: never
+    disabled_by_default: true
+interval:
+  - interval: 300s
+    startup_delay: 20s
+    then:
+      - lambda: |-
+          id(comfoair)->read_rmi({1,1,1,16,8}, [](const std::vector<uint8_t>& d) {
+            std::string value(d.begin(),std::find(d.begin(),d.end(),0));
+            if (value.empty()) return;
+            if (id(zehnder_model).state!=value) id(zehnder_model).publish_state(value);
+          });
+  - interval: 300s
+    startup_delay: 23s
+    then:
+      - lambda: |-
+          id(comfoair)->read_rmi({1,1,1,16,6}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=4) return;
+            const uint32_t n=d[0]|(uint32_t(d[1])<<8)|(uint32_t(d[2])<<16)|(uint32_t(d[3])<<24);
+            char buf[32];
+            snprintf(buf,sizeof(buf),"%c%u.%u.%u","UDPR"[n>>30],unsigned((n>>20)&1023),unsigned((n>>10)&1023),unsigned(n&1023));
+            std::string value(buf);
+            if (id(zehnder_firmware).state!=value) id(zehnder_firmware).publish_state(value);
+          });
+  - interval: 300s
+    startup_delay: 26s
+    then:
+      - lambda: |-
+          id(comfoair)->read_rmi({1,1,1,16,5}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=1) return;
+            std::string value=std::to_string(d[0]);
+            if (id(zehnder_hardware).state!=value) id(zehnder_hardware).publish_state(value);
+          });
+  - interval: 300s
+    startup_delay: 29s
+    then:
+      - lambda: |-
+          id(comfoair)->read_rmi({1,1,1,16,4}, [](const std::vector<uint8_t>& d) {
+            std::string value(d.begin(),std::find(d.begin(),d.end(),0));
+            if (value.empty()) return;
+            if (id(zehnder_serial).state!=value) id(zehnder_serial).publish_state(value);
+          });
