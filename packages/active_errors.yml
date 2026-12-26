@@ -1,0 +1,28 @@
+text_sensor:
+  - platform: template
+    name: "Active Error Codes"
+    id: active_error_codes
+    entity_category: diagnostic
+    update_interval: never
+binary_sensor:
+  - platform: template
+    id: unit_alarm
+    device_class: problem
+    name: Unit alarm
+    entity_category: diagnostic
+interval:
+  - interval: 60s
+    startup_delay: 32s
+    then:
+      - lambda: |-
+          id(comfoair)->read_rmi({0x80,3,1}, [](const std::vector<uint8_t>& d) {
+            if (d.size()!=32) return;
+            std::string codes;
+            for (unsigned i=0;i<256;i++) if (d[i/8]&(1u<<(i%8))) {
+              if (!codes.empty()) codes+=",";
+              codes+=std::to_string(i);
+            }
+            id(unit_alarm).publish_state(!codes.empty());
+            if (codes.size()>250) codes=codes.substr(0,247)+"...";
+            id(active_error_codes).publish_state(codes.empty() ? "None" : codes);
+          });
