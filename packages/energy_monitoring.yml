@@ -1,0 +1,82 @@
+zehnder_comfoair_q:
+  request_ids: [144, 145, 146]
+sensor:
+  - platform: template
+    name: "Preheater Energy Ytd"
+    id: preheater_energy_ytd
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "kWh"
+    state_class: total_increasing
+    device_class: energy
+  - platform: template
+    name: "Preheater Energy Total"
+    id: preheater_energy_total
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "kWh"
+    state_class: total_increasing
+    device_class: energy
+  - platform: template
+    name: "Preheater Power"
+    id: preheater_power
+    update_interval: never
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    unit_of_measurement: "W"
+    state_class: measurement
+    device_class: power
+  - platform: template
+    name: "Ventilation plus preheater power"
+    unit_of_measurement: "W"
+    accuracy_decimals: 0
+    state_class: measurement
+    update_interval: 60s
+    lambda: |-
+      return id(power).state+id(preheater_power).state;
+  - platform: integration
+    name: Estimated power energy
+    sensor: power
+    time_unit: h
+    integration_method: left
+    unit_of_measurement: kWh
+    device_class: energy
+    accuracy_decimals: 3
+    filters:
+      - multiply: 0.001
+  - platform: integration
+    name: Estimated preheater power energy
+    sensor: preheater_power
+    time_unit: h
+    integration_method: left
+    unit_of_measurement: kWh
+    device_class: energy
+    accuracy_decimals: 3
+    filters:
+      - multiply: 0.001
+canbus:
+  - id: !extend comfoair_canbus
+    on_frame:
+      - can_id: 0x240040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(preheater_energy_ytd).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x244040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(preheater_energy_total).publish_state((x[0]|(uint16_t(x[1])<<8)));
+      - can_id: 0x248040
+        can_id_mask: 0x1fffffc0
+        use_extended_id: true
+        remote_transmission_request: false
+        then:
+          - lambda: |-
+              if (x.size()==2) id(preheater_power).publish_state((x[0]|(uint16_t(x[1])<<8)));
