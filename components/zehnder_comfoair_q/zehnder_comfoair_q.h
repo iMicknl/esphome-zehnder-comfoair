@@ -59,6 +59,7 @@ namespace zehnder_comfoair_q
 
         void set_unit_node_id(uint8_t unit_node_id) { unit_node_id_ = unit_node_id; }
 
+        uint8_t unit_node() const { return unit_node_id_; }
         void request_all_pdos();
         void request_pdo(uint16_t pdo_id);
 
@@ -223,3 +224,4 @@ namespace zehnder_comfoair_q
     case pdo_id:                                                                \
         comfoair_component->publish_state(sensor_id, x, unsigned);              \
         break;
+
